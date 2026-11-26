@@ -41,8 +41,7 @@ class S:
         :param InstanceName: Instance name
         
         """# :return: somme des deux nombres 
-                       
-        self.GLog.Changecategory("None")
+
         if "WebArtifact.Firefox" not in sys.modules:
             from .WebBrowser import FirefoxManager
         else:
@@ -61,7 +60,7 @@ class S:
             
         self.CurrentWorkingInstance = InstanceName
 
-        self.GLog.Say("Creating a new Firefox Instance : ",(InstanceName,ConsoleColor.PINK),StartSpace=1)
+        self.GLog.Say("Firefox instance : ",(InstanceName,ConsoleColor.PINK),Title="Creating")
         self.GLog.Changecategory("Firefox profil verif")
         self.Browsers[InstanceName] = {
             "Module":FirefoxManager({

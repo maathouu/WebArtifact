@@ -27,11 +27,11 @@ def SayDict(Var):
 class ConsoleColor:
     HEADER = '\033[95m'
     
-    CYAN = '\033[96m'                   # Finished function
-    GREEN = '\033[92m'                  # Actual category
+    CYAN = '\033[96m'                   # New Categorie
+    GREEN = '\033[92m'                  # Title
     RED = '\033[31m'                    # Error
     YELLOW = '\033[33m'                 # Warning / import info
-    BLUE = '\033[34m'                   # Starting new function
+    BLUE = '\033[34m'                   # 
     PURPLE = '\033[35m'                 # Env/External Settings
     PINK = '\033[38;2;255;105;180m'     # User Settings
     ORANGE = '\033[38;2;255;165;0m'     # Value calculated by the function ( like time )
@@ -42,9 +42,9 @@ class ConsoleColor:
 
 
 class LogManager:
-    def __init__(self,mode="normal",save="console"):
+    def __init__(self,BaseCategory="None",mode="normal",save="console"):
         
-        self.Version = "09-11-2026.0"
+        self.Version = "26-11-2026.0"
         self.Save = save
         self.Category = "None"
         self.ErrorCategory = "None"
@@ -59,46 +59,33 @@ class LogManager:
             with open(self.File,"w") as TempFile:
                 TempFile.write("")
 
-        self.Say(f"Log module loaded with version : {self.Version}")
+        self.Changecategory(BaseCategory)
+        self.Say(f"Module loaded - version : ",(self.Version,ConsoleColor.PURPLE),Title="Log")
 
     def Changecategory(self,Com):
+        self.Say("━━ ",(Com,ConsoleColor.CYAN)," ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━",Prefix=False,StartSpace=1)
         self.Category = Com
 
-    def Say(self,*Message,PrefixTime=True,PrefixCategory=True,StartSpace=0,Format=0):
+    def Say(self,*Message,Title="",Prefix=True,StartSpace=0):
         
-        if PrefixTime:Prefix =  ((f"[{time.strftime('%Y-%m-%d %H:%M:%S', time.localtime())}]",ConsoleColor.BOLD),)
-        else:Prefix = ()
+        if Prefix:  Prefix = ((f"{time.strftime('%H:%M:%S',time.localtime())}  ",ConsoleColor.BOLD),(f"{Title:<20}",ConsoleColor.GREEN))
+        else:       Prefix = ()
 
-        if PrefixCategory:Prefix += (" | ",(self.Category,ConsoleColor.GREEN)," | : ")
-
-        if StartSpace > 0 :Prefix = ("\n"*StartSpace,)+Prefix   
-
-        if Format == 1:
-            Message = tuple([Mess for List in Message for Mess in List])
+        if StartSpace > 0 : Prefix = ("\n"*StartSpace,)+Prefix
 
         if self.Save in ("file","both"):
             RawMessage = ""
             for word in Prefix+Message:
                 
-                if type(word) == str:RawMessage += word
-                else:RawMessage += word[0]
+                if type(word) == str:   RawMessage += word
+                else:                   RawMessage += word[0]
 
             with open(self.File, "a",encoding="utf-8") as File:
                 File.write(RawMessage+"\n")    
 
         if self.Save in ("console","both"):
             for word in Prefix+Message:
-                if type(word) != str:
-                    print(word[1]+word[0]+ConsoleColor.END,end="")
-                else:
-                    print(word,end="")
+                
+                if type(word) != str:   print(word[1]+word[0]+ConsoleColor.END,end="")
+                else:                   print(word,end="")
             print()
-
-    def SayError(self,Var):
-        RawData = {key:value for key,value in vars(Var).items()}
-        NewData = {"Context":{key:value for key,value in RawData.items() if key in ("GlobalContext","Context","DetailedContext")},
-                   "Parameters":{key:value for key,value in RawData.items() if key not in ("GlobalContext","Context","DetailedContext")}}
-        self.Say(("╔═══════════════════════════════════════════════════════════════╗\n║                             ERROR                             ║\n╚═══════════════════════════════════════════════════════════════╝",ConsoleColor.RED),PrefixTime=False,PrefixCategory=False)
-
-        Display = SayDict(NewData)
-        self.Say(Display,PrefixTime=False,PrefixCategory=False,Format=1)

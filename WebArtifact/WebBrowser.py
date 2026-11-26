@@ -20,7 +20,7 @@ class FirefoxManager:
 
         GlobalFunction.VerifySocket(self.LogModule,self.Comm,self.UserData["Port"],self.Data["ShutDownOtherSession"],"geckodriver.exe",self.UserData["InstanceName"])
         
-        self.LogModule.Say(("Launching Driver : ",ConsoleColor.BLUE),(self.UserData["DriverPath"],ConsoleColor.PINK),StartSpace=1)
+        self.LogModule.Say((self.UserData["DriverPath"],ConsoleColor.PINK),Title="Launching",StartSpace=1)
         try:
             self.Driver = subprocess.Popen([self.UserData["DriverPath"],"--port",self.UserData["Port"]],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
         except Exception as E:
@@ -30,13 +30,12 @@ class FirefoxManager:
 
         TimeTook = Utility.WaitOpenDriver(self.UserData["Port"],self.Data["OpenDriverTimeout"])
         
-        self.LogModule.Say("--> Geckdoriver took ",(TimeTook,ConsoleColor.ORANGE)," secondes to luanch")
-        self.LogModule.Say(("Finished Opening geckodriver",ConsoleColor.CYAN),StartSpace=1)
+        self.LogModule.Say((TimeTook,ConsoleColor.ORANGE)," s",Title="Took")
 
 
     def NewSession(self) -> None:
 
-        self.LogModule.Say("Creating new Firefox session on port : ",(self.UserData["Port"],ConsoleColor.PINK))
+        self.LogModule.Say("Firefox session on port : ",(self.UserData["Port"],ConsoleColor.PINK),Title="Creating")
         Resp = WebDriver.GetStatus(self.UserData["Port"])
 
         
@@ -71,7 +70,7 @@ class FirefoxManager:
             
 
         
-        # self.GLog.Say("Creating a new Firefox session : ",(SessionName,ConsoleColor.PURPLE),StartSpace=1)
+        # self.GLog.Say("Creating a new Firefox session : ",(SessionName,ConsoleColor.PURPLE))
 
 
     # def OpenBrowser(self):

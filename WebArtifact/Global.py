@@ -137,7 +137,7 @@ class Utility:
 class GlobalFunction:
     def VerifySocket(LogModule:object,Comm:object,Port:str,ShutDownOtherSession:bool,Driver:str,InstanceName:str) -> None:
         
-        LogModule.Say(("Verifying port ",ConsoleColor.BLUE),(Port,ConsoleColor.PINK),StartSpace=1)
+        LogModule.Say(("Port ",ConsoleColor.BLUE),(Port,ConsoleColor.PINK),Title="Verifying")
         UsedPort = Comm()["UsedPort"]
         if Port in UsedPort:
             raise DriverError(f"Port {Port} is already used by an active driver on this session",
@@ -158,11 +158,12 @@ class GlobalFunction:
                     ExecutablePath = Utility.RunCommand(["powershell","-NoProfile","-Command",f"(Get-Process -Id {DecomposedLine[-1]}).Path"],DriverError,CaptureOutpout=True,Text=True).stdout.strip()
 
                     ProcList.append({"Type":DecomposedLine[0],"LocalAdress":DecomposedLine[1],"DistantAdress":DecomposedLine[2],"Statu":(DecomposedLine[3] if DecomposedLine[0] == "TCP" else ""),"PID":DecomposedLine[-1],"Path":ExecutablePath})
+                    LogModule.Say((ProcList[-1]["Type"],ConsoleColor.PURPLE)," - ",(ProcList[-1]["LocalAdress"],ConsoleColor.PURPLE)," -> ",
+                                  (ProcList[-1]["DistantAdress"],ConsoleColor.PURPLE)," - ",(ProcList[-1]["Statu"],ConsoleColor.PURPLE)," - ",
+                                  (ProcList[-1]["PID"],ConsoleColor.PURPLE)," - ",(ProcList[-1]["Path"],ConsoleColor.PURPLE),Title="Process")
 
             if len(ProcList) > 0:
                 for Line in ProcList:
-                    
-                    LogModule.Say("--> ",(str(ProcList[-1]),ConsoleColor.PURPLE))
 
                     if Line["Type"] == "UDP":
                         raise DriverError(f"Port {Port} have already an active UDP connection",
@@ -175,19 +176,19 @@ class GlobalFunction:
                             raise DriverError(f"'{ApplicationName}' is already listenning on port {Port}",
                                             Details={"Port":Port,"ApplicationName":ApplicationName})
 
-                        LogModule.Say("==> ",(f"An old {Driver} proc is already using the port ",ConsoleColor.YELLOW),(Port,ConsoleColor.PINK))
+                        LogModule.Say((f"Old {Driver} process already using the port ",ConsoleColor.YELLOW),(Port,ConsoleColor.PINK),Title="Warning")
                         DriverAnswer = WebDriver.GetStatus(Port)
-                        LogModule.Say("    --> Driver Answer : ",(str(DriverAnswer),ConsoleColor.PURPLE))
+                        LogModule.Say((str(DriverAnswer),ConsoleColor.PURPLE),Title="Driver Answer")
                         
                         Utility.RunCommand(["taskkill", "/PID", Line["PID"], "/F", "/T"],ConfigError)
-                        LogModule.Say("    --> Killed old WebDriver proc")
+                        LogModule.Say("Old WebDriver process killed",Title="Action")
 
                     elif Line["Statu"] in ("ESTABLISHED","CLOSE_WAIT","SYN_SENT","SYN_RECEIVED"):
                         None # ToDO
                     elif Line["Statu"] == "TIME_WAIT":
-                        LogModule.Say("==> ",(f"Port {Port} Statu is in TIME_WAIT : Luanching anyway",ConsoleColor.YELLOW))
+                        LogModule.Say((f"Port ",ConsoleColor.YELLOW),(Port,ConsoleColor.PINK),(" Statu is in TIME_WAIT : Luanching anyway",ConsoleColor.YELLOW),Title="Warning")
             else:
-                LogModule.Say("==> ",("This socket has no application associated with",ConsoleColor.YELLOW))
+                LogModule.Say(("This socket has no application associated with it",ConsoleColor.YELLOW),Title="Comment")
 
     def VerifyUserSettings(LogModule:object,Comm:object,UserData:dict,Driver:str,Browser:str,InstanceName:str):
         if Driver == "geckodriver.exe":
@@ -195,21 +196,23 @@ class GlobalFunction:
         elif Driver == "":
             ... # ChromiumUpdate
 
-        UsedPort = Comm()["UsedPort"]
+        UsedPort    = Comm()["UsedPort"]
         PreUsedPort = Comm()["PreUsedPort"]
 
-        LogModule.Say(("Verifying Applications Path",ConsoleColor.BLUE),StartSpace=1)
-        for AppliPath,AppliName in ((UserData["DriverPath"],os.path.splitext(Driver)[0]),(UserData["BrowserPath"],Browser)):
+        LogModule.Say(("Applications Path",ConsoleColor.BLUE),Title="Verifying")
+        
+        AppInfos = (UserData["DriverPath"],os.path.splitext(Driver)[0]),(UserData["BrowserPath"],Browser)
+        for i in range(len(AppInfos)):
             
-            Result = Utility.IsValidApplication(AppliPath,AppliName)
+            Result = Utility.IsValidApplication(AppInfos[i][0],AppInfos[i][1])
 
             if Result[0]:
-                LogModule.Say("--> ",(Result[1],ConsoleColor.PURPLE))
+                LogModule.Say((Result[1],ConsoleColor.PURPLE),Title=("Driver" if i == 0 else "Browser"))
             else:
-                raise ConfigError(f"{Result[1]} isn't a valid application name for {AppliName}",
-                                  Details={"ApplicationName":AppliName,"SubprocessResult":Result[1],"SubprocessPath":AppliPath})
+                raise ConfigError(f"{Result[1]} isn't a valid application name for {AppInfos[i][1]}",
+                                  Details={"ApplicationName":AppInfos[i][1],"SubprocessResult":Result[1],"SubprocessPath":AppInfos[i][0]})
         
-        LogModule.Say(("Verifying Port Value",ConsoleColor.BLUE),StartSpace=1) 
+        LogModule.Say(("Port Value",ConsoleColor.BLUE),Title="Verifying",StartSpace=1)
         if UserData["Port"] != "auto":
             try:
                 UserData["Port"] = int(UserData["Port"])
@@ -225,58 +228,57 @@ class GlobalFunction:
                 raise ConfigError(f"'{UserData['Port']}' is present in used port : {str(UsedPort)}",
                                   Details={"Port":UserData["Port"],"UsedPort":UsedPort})
         else:
-            
             Utility.GetFreeRegistredPort(((4434, 4440), (4461, 4479), (4489, 4499), (4504, 4533)),PreUsedPort)
 
         UserData["Port"] = str(UserData["Port"])
+        
         if UserData["Port"] in PreUsedPort:
-            LogModule.Say("==> ",("Port ",ConsoleColor.YELLOW),(UserData["Port"],ConsoleColor.PINK),(" is already 'pre' used by another Instance on the module",ConsoleColor.YELLOW))
+            LogModule.Say(("Port ",ConsoleColor.YELLOW),(UserData["Port"],ConsoleColor.PINK),(" is already pre-used by another Instance on the module",ConsoleColor.YELLOW),Title="Warning")
         else:
             Comm("Add",("PreUsedPort",UserData["Port"]))
 
-        LogModule.Say("--> ",(UserData["Port"],ConsoleColor.PINK))
-
-        LogModule.Say(("Verifying Firefox Profil Name",ConsoleColor.BLUE),StartSpace=1)
+        LogModule.Say((UserData["Port"],ConsoleColor.PINK),Title="Port")
+        LogModule.Say(("Profil Name",ConsoleColor.BLUE),Title="Verifying",StartSpace=1)
         if UserData["ProfilName"] == "Temp" and UserData["ProfilPath"] == "":
-            LogModule.Say("--> Firefox Profil Name: Temp")
-            LogModule.Say("==> ",("A temporary file will be created and deleted automatically",ConsoleColor.YELLOW))
+            LogModule.Say(("Temp",ConsoleColor.PINK),Title="Profile")
+            LogModule.Say(("A temporary file will be created and deleted automatically",ConsoleColor.YELLOW),Title="Warning")
         
         elif UserData["ProfilName"] != "Temp":
             if Browser == "firefox":
                 FirefoxProfilesIniPath = os.path.join(os.environ.get("APPDATA", ""),"Mozilla","Firefox","profiles.ini")
                 
                 if not os.path.isfile(FirefoxProfilesIniPath):
-                    LogModule.Say("==> ",(FirefoxProfilesIniPath,ConsoleColor.PINK),("dosn't exist",ConsoleColor.YELLOW))
+                    LogModule.Say((FirefoxProfilesIniPath,ConsoleColor.PINK),("doesn't exist",ConsoleColor.YELLOW),Title="Warning")
                 else:
 
-                    Profiles = Utility.ReadIniFile(FirefoxProfilesIniPath)
-                    ProfilesInfos = {}
+                    Profiles        = Utility.ReadIniFile(FirefoxProfilesIniPath)
+                    ProfilesInfos   = {}
                     
                     for Profile in Profiles:
                         if Profile[:7] == "Profile":
-                            LogModule.Say("--> Name : ",(f"{Profiles[Profile]['Name']:<20}",ConsoleColor.PURPLE)," / Path : ",(Profiles[Profile]["Path"],ConsoleColor.PURPLE))
+                            LogModule.Say("Name : ",(f"{Profiles[Profile]['Name']:<20}",ConsoleColor.PURPLE)," - Path : ",(Profiles[Profile]["Path"],ConsoleColor.PURPLE),Title="Profiles.ini")
                             ProfilesInfos[Profiles[Profile]["Name"]] = Profiles[Profile]["Path"]
                     
                     if UserData["ProfilName"] in ProfilesInfos:
                         UserData["FirefoxOptions"]["args"] += (["-profile", os.path.join(os.environ.get("APPDATA", ""),"Mozilla","Firefox",ProfilesInfos[UserData["ProfilName"]])])
-                        LogModule.Say("==> ",("Firefox Profil Name: ",ConsoleColor.YELLOW),(UserData["ProfilName"],ConsoleColor.PINK)," / Profil Path : ",(UserData["FirefoxOptions"]["args"][1],ConsoleColor.PURPLE))
+                        LogModule.Say(("Name: ",ConsoleColor.YELLOW),(UserData["ProfilName"],ConsoleColor.PINK)," - Profil Path : ",(UserData["FirefoxOptions"]["args"][1],ConsoleColor.PURPLE),Title="Profile")
                     
                     else:
                         if UserData["ProfilPath"] != "":
-                            LogModule.Say("==> ",("No Profil named : ",ConsoleColor.YELLOW),(UserData["ProfilName"],ConsoleColor.PINK))
+                            LogModule.Say(("No Profil named : ",ConsoleColor.YELLOW),(UserData["ProfilName"],ConsoleColor.PINK),Title="Warning")
                         else:
                             raise ConfigError(f"'{UserData['ProfilName']}' isn't present in {FirefoxProfilesIniPath}",
                                               Details={"ProfilName":UserData["ProfilName"],"IniProfil":Profiles,"IniProfilPath":FirefoxProfilesIniPath})
 
             elif Browser == "Chrome":
                 ... # ChromiumUpdate
-                    
-        else:
-            LogModule.Say("--> No profil name set")
-            LogModule.Say(("Verifying Firefox Profil Path",ConsoleColor.BLUE),StartSpace=1)
+
+        if UserData["ProfilName"] != "Temp" and len(UserData["FirefoxOptions"]["args"]) == 0:
+            LogModule.Say("No profil name set",Title="Profile")
+            LogModule.Say(("Profil Path",ConsoleColor.BLUE),Title="Verifying")
             
-            TimesFilePath = os.path.join(UserData["ProfilPath"],"times.json")
-            TimesFile = Utility.OpenFile(TimesFilePath,ConfigError,OutPout="Json")
+            TimesFilePath   = os.path.join(UserData["ProfilPath"],"times.json")
+            TimesFile       = Utility.OpenFile(TimesFilePath,ConfigError,OutPout="Json")
             
             if Browser == "firefox":
                 FirefoxOptionalFiles = {
@@ -288,19 +290,18 @@ class GlobalFunction:
                 }
                 TimesFilePath = os.path.join(UserData["ProfilPath"],"times.json")
                 
-                LogModule.Say("--> ",(f"{'times.json':<20}",ConsoleColor.PURPLE),": ",("present",ConsoleColor.BOLD))
+                LogModule.Say(("present",ConsoleColor.BOLD),Title="times.json")
                 if not tuple(TimesFile.keys()) >= ("created","firstUse"):
                     raise ConfigError(f"times.json keys : '{tuple(TimesFile.keys())}' isn't equal to '{('created','firstUse')}'",
                                       Details={"TimeKeys":tuple(TimesFile.keys()),"TimeKeysNeeded":tuple(TimesFile.keys())})
 
                 for OptionalFile in FirefoxOptionalFiles:
-                    LogModule.Say("--> ",(f"{OptionalFile:<20}",ConsoleColor.PURPLE),": ",(("present" if os.path.isfile(os.path.join(UserData["ProfilPath"],OptionalFile)) else "absent"),ConsoleColor.BOLD))
+                    LogModule.Say((("present" if os.path.isfile(os.path.join(UserData["ProfilPath"],OptionalFile)) else "absent"),ConsoleColor.BOLD),Title=OptionalFile)
 
                 if TimesFile["firstUse"] == None:
-                    LogModule.Say("==> ",(f"{TimesFilePath}",ConsoleColor.PURPLE),(" never been luanch before",ConsoleColor.YELLOW))
+                    LogModule.Say((TimesFilePath,ConsoleColor.PURPLE),(" has never been luanched before",ConsoleColor.YELLOW),Title="Warning")
             
             elif Browser == "chrome":
                 ... # ChromiumUpdate
 
-        LogModule.Say(("Finished verifying User settings",ConsoleColor.CYAN),StartSpace=1)
         return UserData
