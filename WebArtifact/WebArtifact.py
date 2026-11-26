@@ -144,6 +144,6 @@ class S:
         
         if self.Browsers[InstanceName]["Statu"] < MinimumStatu:
             raise UsageError(f"Instance '{InstanceName}' hasn't a valid statu code",
-                             Details={"InstanceName":InstanceName,InstanceStatu:self.Browsers[InstanceName]["Statu"],"MinimumStatu":MinimumStatu})
+                             Details={"InstanceName":InstanceName,"InstanceStatu":self.Browsers[InstanceName]["Statu"],"MinimumStatu":MinimumStatu})
 
         return InstanceName

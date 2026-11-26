@@ -23,9 +23,9 @@ class FirefoxManager:
         self.LogModule.Say((self.UserData["DriverPath"],ConsoleColor.PINK),Title="Launching",StartSpace=1)
         try:
             self.Driver = subprocess.Popen([self.UserData["DriverPath"],"--port",self.UserData["Port"]],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
-        except Exception as E:
-            raise DriverError(f"Cannot start '{Path}': {E.strerror}",
-                              Details={"Command":f"{Path} --port {self.UserData["Port"]}","Port":self.UserData["Port"]}) from E
+        except OSError as E:
+            raise DriverError(f"Cannot start '{self.UserData["DriverPath"]}': {E.strerror}",
+                              Details={"Command":f"{self.UserData['DriverPath']} --port {self.UserData['Port']}","Port":self.UserData['Port']}) from E
         self.Comm("Add",("UsedPort",self.UserData["Port"]))
 
         TimeTook = Utility.WaitOpenDriver(self.UserData["Port"],self.Data["OpenDriverTimeout"])

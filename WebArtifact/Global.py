@@ -87,8 +87,23 @@ class Utility:
         return ApplicationName.lower() in TempLine.lower(),TempLine.lower()
     
     def GetSocket(Port:str) -> str:
-        Result = Utility.RunCommand(["netstat","-ano","|","findstr",Port],DriverError,Shell=True,CaptureOutpout=True,Text=True)
-        return Result.stdout.split("\n") if Result.returncode == 0 else ""
+        SubAnswer   = Utility.RunCommand(["netstat","-ano","|","findstr",Port],DriverError,Shell=True,CaptureOutpout=True,Text=True)
+        Result      = []
+
+        if SubAnswer.returncode == 0:
+            SubResult = SubAnswer.stdout.split("\n")
+            
+            for Line in SubResult:
+                DecomposedLine = Line.split()
+                # DecomposedLine arch : [Protocol , LocalIP , RemoteIP , Status , PID]
+                if len(DecomposedLine) > 1 and DecomposedLine[2].endswith(f":{Port}"):
+                    # DecomposedLine[-1] = DecomposedLine[-1].replace("\r","").replace("\n","")
+                    # Get Executable Path with the PID in Powershell
+                    ExecutablePath = Utility.RunCommand(["powershell","-NoProfile","-Command",f"(Get-Process -Id {DecomposedLine[-1]}).Path"],DriverError,CaptureOutpout=True,Text=True).stdout.strip()
+                    
+                    Result.append({"Type":DecomposedLine[0],"LocalAdress":DecomposedLine[1],"DistantAdress":DecomposedLine[2],"Statu":(DecomposedLine[3] if DecomposedLine[0] == "TCP" else ""),"PID":DecomposedLine[-1],"Path":ExecutablePath})
+
+        return Result
 
     def ReadIniFile(FilePath:str) -> dict:
         result = {}
@@ -143,50 +158,38 @@ class GlobalFunction:
             raise DriverError(f"Port {Port} is already used by an active driver on this session",
                               Details={"Port":Port,"UsedPort":UsedPort})
 
-        Result = Utility.GetSocket(Port)
+        ProcList = Utility.GetSocket(Port)
 
-        if Result != ['']:
-            ProcList = []
-            
-            for Line in Result:
-                DecomposedLine = Line.split()
-                # DecomposedLine arch : [Protocol , LocalIP , RemoteIP , Status , PID]
-                if len(DecomposedLine) > 1:
-                    DecomposedLine[-1] = DecomposedLine[-1].replace("\r","").replace("\n","")
+        for Proc in ProcList:
+            LogModule.Say((Proc["Type"],ConsoleColor.PURPLE)," - ",(Proc["LocalAdress"],ConsoleColor.PURPLE)," -> ",
+                          (Proc["DistantAdress"],ConsoleColor.PURPLE)," - ",(Proc["Statu"],ConsoleColor.PURPLE)," - ",
+                          (Proc["PID"],ConsoleColor.PURPLE)," - ",(Proc["Path"],ConsoleColor.PURPLE),Title="Process")
+
+        if len(ProcList) > 0:
+            for Line in ProcList:
+
+                if Line["Type"] == "UDP":
+                    raise DriverError(f"Port {Port} have already an active UDP connection",
+                                        Details={"Port":Port,"Processus":Line})
+                
+                if Line ["Statu"] == "LISTENING":
                     
-                    # Get Executable Path with the PID in Powershell
-                    ExecutablePath = Utility.RunCommand(["powershell","-NoProfile","-Command",f"(Get-Process -Id {DecomposedLine[-1]}).Path"],DriverError,CaptureOutpout=True,Text=True).stdout.strip()
+                    ApplicationName = os.path.basename(Line["Path"]).lower()
+                    if not ShutDownOtherSession or not ApplicationName in (Driver,os.path.splitext(Driver)[0]):
+                        raise DriverError(f"'{ApplicationName}' is already listenning on port {Port}",
+                                        Details={"Port":Port,"ApplicationName":ApplicationName})
 
-                    ProcList.append({"Type":DecomposedLine[0],"LocalAdress":DecomposedLine[1],"DistantAdress":DecomposedLine[2],"Statu":(DecomposedLine[3] if DecomposedLine[0] == "TCP" else ""),"PID":DecomposedLine[-1],"Path":ExecutablePath})
-                    LogModule.Say((ProcList[-1]["Type"],ConsoleColor.PURPLE)," - ",(ProcList[-1]["LocalAdress"],ConsoleColor.PURPLE)," -> ",
-                                  (ProcList[-1]["DistantAdress"],ConsoleColor.PURPLE)," - ",(ProcList[-1]["Statu"],ConsoleColor.PURPLE)," - ",
-                                  (ProcList[-1]["PID"],ConsoleColor.PURPLE)," - ",(ProcList[-1]["Path"],ConsoleColor.PURPLE),Title="Process")
-
-            if len(ProcList) > 0:
-                for Line in ProcList:
-
-                    if Line["Type"] == "UDP":
-                        raise DriverError(f"Port {Port} have already an active UDP connection",
-                                            Details={"Port":Port,"Processus":Line})
+                    LogModule.Say((f"Old {Driver} process already using the port ",ConsoleColor.YELLOW),(Port,ConsoleColor.PINK),Title="Warning")
+                    DriverAnswer = WebDriver.GetStatus(Port)
+                    LogModule.Say((str(DriverAnswer),ConsoleColor.PURPLE),Title="Driver Answer")
                     
-                    if Line ["Statu"] == "LISTENING":
-                        
-                        ApplicationName = os.path.basename(Line["Path"]).lower()
-                        if not ShutDownOtherSession or not ApplicationName in (Driver,os.path.splitext(Driver)[0]):
-                            raise DriverError(f"'{ApplicationName}' is already listenning on port {Port}",
-                                            Details={"Port":Port,"ApplicationName":ApplicationName})
+                    Utility.RunCommand(["taskkill", "/PID", Line["PID"], "/F", "/T"],ConfigError)
+                    LogModule.Say("Old WebDriver process killed",Title="Action")
 
-                        LogModule.Say((f"Old {Driver} process already using the port ",ConsoleColor.YELLOW),(Port,ConsoleColor.PINK),Title="Warning")
-                        DriverAnswer = WebDriver.GetStatus(Port)
-                        LogModule.Say((str(DriverAnswer),ConsoleColor.PURPLE),Title="Driver Answer")
-                        
-                        Utility.RunCommand(["taskkill", "/PID", Line["PID"], "/F", "/T"],ConfigError)
-                        LogModule.Say("Old WebDriver process killed",Title="Action")
-
-                    elif Line["Statu"] in ("ESTABLISHED","CLOSE_WAIT","SYN_SENT","SYN_RECEIVED"):
-                        None # ToDO
-                    elif Line["Statu"] == "TIME_WAIT":
-                        LogModule.Say((f"Port ",ConsoleColor.YELLOW),(Port,ConsoleColor.PINK),(" Statu is in TIME_WAIT : Luanching anyway",ConsoleColor.YELLOW),Title="Warning")
+                elif Line["Statu"] in ("ESTABLISHED","CLOSE_WAIT","SYN_SENT","SYN_RECEIVED"):
+                    None # ToDO
+                elif Line["Statu"] == "TIME_WAIT":
+                    LogModule.Say((f"Port ",ConsoleColor.YELLOW),(Port,ConsoleColor.PINK),(" Statu is in TIME_WAIT : Luanching anyway",ConsoleColor.YELLOW),Title="Warning")
             else:
                 LogModule.Say(("This socket has no application associated with it",ConsoleColor.YELLOW),Title="Comment")
 
@@ -228,7 +231,7 @@ class GlobalFunction:
                 raise ConfigError(f"'{UserData['Port']}' is present in used port : {str(UsedPort)}",
                                   Details={"Port":UserData["Port"],"UsedPort":UsedPort})
         else:
-            Utility.GetFreeRegistredPort(((4434, 4440), (4461, 4479), (4489, 4499), (4504, 4533)),PreUsedPort)
+            UserData["Port"] = Utility.GetFreeRegistredPort(((4434, 4440), (4461, 4479), (4489, 4499), (4504, 4533)),PreUsedPort)
 
         UserData["Port"] = str(UserData["Port"])
         

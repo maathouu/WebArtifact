@@ -52,7 +52,7 @@ The **second digit** (`Minor`) represents the **Global Subcategory**. It is incr
 
 The **third digit** (`Patch`) represents a **Micro Version**. It is used for all minor changes such as new small features, function improvements, bug fixes, or documentation updates.
 
-Patch versions do **not** have a dedicated roadmap. Every Patch change is documented in the **Versions** folder.
+Patch versions do **not** have a dedicated roadmap. Every Patch change is documented in their commit description.
 
 *For more informations about this system, you can check : /Docs/Documentation.md*
 
