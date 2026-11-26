@@ -32,8 +32,8 @@ class ConsoleColor:
     RED = '\033[31m'                    # Error
     YELLOW = '\033[33m'                 # Warning / import info
     BLUE = '\033[34m'                   # Starting new function
-    PURPLE = '\033[35m'                 # User Settings
-    PINK = '\033[38;2;255;105;180m'     # Global Settings
+    PURPLE = '\033[35m'                 # Env/External Settings
+    PINK = '\033[38;2;255;105;180m'     # User Settings
     ORANGE = '\033[38;2;255;165;0m'     # Value calculated by the function ( like time )
  
     END = '\033[0m'

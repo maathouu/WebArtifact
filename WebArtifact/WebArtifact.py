@@ -61,7 +61,7 @@ class S:
             
         self.CurrentWorkingInstance = InstanceName
 
-        self.GLog.Say("Creating a new Firefox Instance : ",(InstanceName,ConsoleColor.PURPLE),StartSpace=1)
+        self.GLog.Say("Creating a new Firefox Instance : ",(InstanceName,ConsoleColor.PINK),StartSpace=1)
         self.GLog.Changecategory("Firefox profil verif")
         self.Browsers[InstanceName] = {
             "Module":FirefoxManager({

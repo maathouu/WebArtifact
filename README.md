@@ -28,6 +28,7 @@ For more information about the structure/function you can check the Documentatio
 
 - Verification for User settings
 - Driver luanch (development)
+- Driver communication (development)
 
 ### Chrome
 
@@ -67,8 +68,6 @@ Patch versions do **not** have a dedicated roadmap. Every Patch change is docume
 - Started to improve stability
 - Started to improve code readability
 
-**Comment** : Biggest update so far: All core structure had been reworked to allow the project to expand as much as possible
-
 > Fore more information you can check ./Docs/Versions folder
 
 ---
@@ -80,14 +79,15 @@ Patch versions do **not** have a dedicated roadmap. Every Patch change is docume
 | 0                 | Geckodriver / Mozilla                 |
 | 1                 | Chromium Driver / Chromium browsers   |
 | 2                 | Linux version                         |
-| 2                 | ...                                   |
+| 3                 | ...                                   |
 
 | 0 Global subCategory  | Update                                                    |
 |-----------------------|-----------------------------------------------------------|
 | 0                     | Creation of the core structure                            |
-| 1                     | New firefox functions : OpenDriver, LuanchDriver          |
-| 2                     | New main function : NewSession / Improve session manager  |
-| 3                     | New firefox functions : GetPage                           |
+| 1                     | New geckodriver functions : OpenDriver / NewSession       |
+| 2                     | New firefox function : LunchBrowser / CloseBrowser        |
+| 2                     | New firefox/geckodriver function : GetPage                |
+
 
 <!-- - Comming Soon :
   - Improve stability on the current code

@@ -84,27 +84,6 @@ The first line of every file states the Version Agreement used for that file (*e
 
 </details>
 
-<!-- <h4 style="font-size:1.5rem;">Version Agreement</h4>
-
-Each `Patch` file are governed by established rules that can change over the time. The current Version Agreement is 0.0\
-The first line in every file is the Version Agreement used on the file (*ex : Agreement Version : 0.0*)
-
-<details>
-<summary>Version 0.0</summary>
-
-- Files is organised with balise '==== ==== ] $ [ ==== ===='\
-  There're 3 type of Balise : Main Change / Little Change / Commit
-- Each modification have a title and a description\
-  Title is composed of 3 parts : 
-  - modification change : Restricted word (ex : Created / Deleted / Append / Modified / Reworked / Fixed / Updated )
-  - modification type : It's the type of file / section who have been modifified / deleted ... (ex : Documentation / function / variable / Advertissment / raise)
-  - modification section : It's where the modification have been : composed with a path and '>' for class / function | for title in the doc file | for variable  (ex : /WebArtifact/Global.py > Utility > Decompose() ) 
-
-
-</details> -->
-
-
-
 ---
 
 
@@ -204,7 +183,7 @@ LogManager.Say(
 
 Each function includes a minimal documentation (signature,parameters,return type) and <ins>is intended to return a value</ins>.
 
-All `Utility` functions that can fail raise the same exception type (`FlexError`), to allow a better error handling
+All `Utility` functions that can fail raise an exception passed as a parameter to allow a better error handling
 
 These functions are pure utilities and **do not directly executes actions on web drivers, browsers, or other external resources**.
 

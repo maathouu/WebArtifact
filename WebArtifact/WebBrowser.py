@@ -20,7 +20,7 @@ class FirefoxManager:
 
         GlobalFunction.VerifySocket(self.LogModule,self.Comm,self.UserData["Port"],self.Data["ShutDownOtherSession"],"geckodriver.exe",self.UserData["InstanceName"])
         
-        self.LogModule.Say(("Launching Driver : ",ConsoleColor.BLUE),(self.UserData["DriverPath"],ConsoleColor.PURPLE),StartSpace=1)
+        self.LogModule.Say(("Launching Driver : ",ConsoleColor.BLUE),(self.UserData["DriverPath"],ConsoleColor.PINK),StartSpace=1)
         try:
             self.Driver = subprocess.Popen([self.UserData["DriverPath"],"--port",self.UserData["Port"]],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
         except Exception as E:
@@ -36,7 +36,7 @@ class FirefoxManager:
 
     def NewSession(self) -> None:
 
-        self.LogModule.Say("Creating new Firefox session on port : ",(self.UserData["Port"],ConsoleColor.PURPLE))
+        self.LogModule.Say("Creating new Firefox session on port : ",(self.UserData["Port"],ConsoleColor.PINK))
         Resp = WebDriver.GetStatus(self.UserData["Port"])
 
         

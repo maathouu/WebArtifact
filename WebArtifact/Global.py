@@ -14,8 +14,13 @@ class Utility:
                    Shell:bool=False,CaptureOutpout:bool=False,Text:bool=False,Check:bool=False,TimeOut:int=5) -> subprocess.CompletedProcess:
         
         CommandText = " ".join(map(str,Command))
+        
+        if CaptureOutpout:Stdout,Stderr = None,None
+        else:Stdout,Stderr = subprocess.DEVNULL,subprocess.DEVNULL
+
         try:
-            return subprocess.run(Command,shell=Shell,capture_output=CaptureOutpout,text=Text,check=Check,timeout=TimeOut)
+            return subprocess.run(Command,shell=Shell,capture_output=CaptureOutpout,text=Text,check=Check,timeout=TimeOut,
+                                  stdout=Stdout,stderr=Stderr)
         
         except FileNotFoundError as E:
             raise ErrorClass(f"Command not found : '{E.filename or CommandText}'",
@@ -77,9 +82,9 @@ class Utility:
             return Text
         
     def IsValidApplication(ApplicationPath:str,ApplicationName:str) -> tuple[bool,str]:
-            Result = Utility.RunCommand([ApplicationPath,"--version"],ConfigError,CaptureOutpout=True,Text=True).stdout
-            TempLine = Result.splitlines()[0]
-            return ApplicationName.lower() in TempLine.lower(),TempLine.lower()
+        Result = Utility.RunCommand([ApplicationPath,"--version"],ConfigError,CaptureOutpout=True,Text=True).stdout
+        TempLine = Result.splitlines()[0]
+        return ApplicationName.lower() in TempLine.lower(),TempLine.lower()
     
     def GetSocket(Port:str) -> str:
         Result = Utility.RunCommand(["netstat","-ano","|","findstr",Port],DriverError,Shell=True,CaptureOutpout=True,Text=True)
@@ -132,7 +137,7 @@ class Utility:
 class GlobalFunction:
     def VerifySocket(LogModule:object,Comm:object,Port:str,ShutDownOtherSession:bool,Driver:str,InstanceName:str) -> None:
         
-        LogModule.Say(("Verifying port ",ConsoleColor.BLUE),(Port,ConsoleColor.PURPLE),StartSpace=1)
+        LogModule.Say(("Verifying port ",ConsoleColor.BLUE),(Port,ConsoleColor.PINK),StartSpace=1)
         UsedPort = Comm()["UsedPort"]
         if Port in UsedPort:
             raise DriverError(f"Port {Port} is already used by an active driver on this session",
@@ -153,27 +158,34 @@ class GlobalFunction:
                     ExecutablePath = Utility.RunCommand(["powershell","-NoProfile","-Command",f"(Get-Process -Id {DecomposedLine[-1]}).Path"],DriverError,CaptureOutpout=True,Text=True).stdout.strip()
 
                     ProcList.append({"Type":DecomposedLine[0],"LocalAdress":DecomposedLine[1],"DistantAdress":DecomposedLine[2],"Statu":(DecomposedLine[3] if DecomposedLine[0] == "TCP" else ""),"PID":DecomposedLine[-1],"Path":ExecutablePath})
+
+            if len(ProcList) > 0:
+                for Line in ProcList:
+                    
                     LogModule.Say("--> ",(str(ProcList[-1]),ConsoleColor.PURPLE))
 
-            for Line in ProcList:
-                
-                if Line["Type"] == "UDP":
-                    raise DriverError(f"Port {Port} have already an active UDP connection",
-                                        Details={"Port":Port,"Processus":Line})
-                
-                if Line ["Statu"] == "LISTENING":
+                    if Line["Type"] == "UDP":
+                        raise DriverError(f"Port {Port} have already an active UDP connection",
+                                            Details={"Port":Port,"Processus":Line})
                     
-                    ApplicationName = os.path.basename(Line["Path"]).lower()
-                    if not ApplicationName in (Driver,os.path.splitext(Driver)[0]):
-                        raise DriverError(f"'{ApplicationName}' is already listenning on port {Port}",
+                    if Line ["Statu"] == "LISTENING":
+                        
+                        ApplicationName = os.path.basename(Line["Path"]).lower()
+                        if not ShutDownOtherSession or not ApplicationName in (Driver,os.path.splitext(Driver)[0]):
+                            raise DriverError(f"'{ApplicationName}' is already listenning on port {Port}",
                                             Details={"Port":Port,"ApplicationName":ApplicationName})
 
-                    DriverResponse = WebDriver.GetStatus(Port)
-                    
-                elif Line["Statu"] in ("ESTABLISHED","CLOSE_WAIT","SYN_SENT","SYN_RECEIVED"):
-                    None # ToDO
-                elif Line["Statu"] == "TIME_WAIT":
-                    None # ToDo
+                        LogModule.Say("==> ",(f"An old {Driver} proc is already using the port ",ConsoleColor.YELLOW),(Port,ConsoleColor.PINK))
+                        DriverAnswer = WebDriver.GetStatus(Port)
+                        LogModule.Say("    --> Driver Answer : ",(str(DriverAnswer),ConsoleColor.PURPLE))
+                        
+                        Utility.RunCommand(["taskkill", "/PID", Line["PID"], "/F", "/T"],ConfigError)
+                        LogModule.Say("    --> Killed old WebDriver proc")
+
+                    elif Line["Statu"] in ("ESTABLISHED","CLOSE_WAIT","SYN_SENT","SYN_RECEIVED"):
+                        None # ToDO
+                    elif Line["Statu"] == "TIME_WAIT":
+                        LogModule.Say("==> ",(f"Port {Port} Statu is in TIME_WAIT : Luanching anyway",ConsoleColor.YELLOW))
             else:
                 LogModule.Say("==> ",("This socket has no application associated with",ConsoleColor.YELLOW))
 
@@ -218,11 +230,11 @@ class GlobalFunction:
 
         UserData["Port"] = str(UserData["Port"])
         if UserData["Port"] in PreUsedPort:
-            LogModule.Say("==> ",("Port ",ConsoleColor.YELLOW),(UserData["Port"],ConsoleColor.PURPLE),(" is already 'pre' used by another Instance on the module",ConsoleColor.YELLOW))
+            LogModule.Say("==> ",("Port ",ConsoleColor.YELLOW),(UserData["Port"],ConsoleColor.PINK),(" is already 'pre' used by another Instance on the module",ConsoleColor.YELLOW))
         else:
             Comm("Add",("PreUsedPort",UserData["Port"]))
 
-        LogModule.Say("--> ",(UserData["Port"],ConsoleColor.PURPLE))
+        LogModule.Say("--> ",(UserData["Port"],ConsoleColor.PINK))
 
         LogModule.Say(("Verifying Firefox Profil Name",ConsoleColor.BLUE),StartSpace=1)
         if UserData["ProfilName"] == "Temp" and UserData["ProfilPath"] == "":
@@ -234,7 +246,7 @@ class GlobalFunction:
                 FirefoxProfilesIniPath = os.path.join(os.environ.get("APPDATA", ""),"Mozilla","Firefox","profiles.ini")
                 
                 if not os.path.isfile(FirefoxProfilesIniPath):
-                    LogModule.Say("==> ",(FirefoxProfilesIniPath,ConsoleColor.PURPLE),("dosn't exist",ConsoleColor.YELLOW))
+                    LogModule.Say("==> ",(FirefoxProfilesIniPath,ConsoleColor.PINK),("dosn't exist",ConsoleColor.YELLOW))
                 else:
 
                     Profiles = Utility.ReadIniFile(FirefoxProfilesIniPath)
@@ -247,11 +259,11 @@ class GlobalFunction:
                     
                     if UserData["ProfilName"] in ProfilesInfos:
                         UserData["FirefoxOptions"]["args"] += (["-profile", os.path.join(os.environ.get("APPDATA", ""),"Mozilla","Firefox",ProfilesInfos[UserData["ProfilName"]])])
-                        LogModule.Say("==> ",("Firefox Profil Name: ",ConsoleColor.YELLOW),(UserData["ProfilName"],ConsoleColor.PURPLE)," / Profil Path : ",(UserData["FirefoxOptions"]["args"][1],ConsoleColor.PURPLE))
+                        LogModule.Say("==> ",("Firefox Profil Name: ",ConsoleColor.YELLOW),(UserData["ProfilName"],ConsoleColor.PINK)," / Profil Path : ",(UserData["FirefoxOptions"]["args"][1],ConsoleColor.PURPLE))
                     
                     else:
                         if UserData["ProfilPath"] != "":
-                            LogModule.Say("==> ",("No Profil named : ",ConsoleColor.YELLOW),(UserData["ProfilName"],ConsoleColor.PURPLE))
+                            LogModule.Say("==> ",("No Profil named : ",ConsoleColor.YELLOW),(UserData["ProfilName"],ConsoleColor.PINK))
                         else:
                             raise ConfigError(f"'{UserData['ProfilName']}' isn't present in {FirefoxProfilesIniPath}",
                                               Details={"ProfilName":UserData["ProfilName"],"IniProfil":Profiles,"IniProfilPath":FirefoxProfilesIniPath})
