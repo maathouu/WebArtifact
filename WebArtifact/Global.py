@@ -10,6 +10,90 @@ from .Error import ConfigError,DriverError
 from .WebDriver import WebDriver
 
 class Utility:
+    def GetFreeRegistredPort(PortRange:tuple[tuple[int,int],...],PortForbidden:tuple[str]) -> str:
+        PortsCandidates = [str(Port) for Start,End in PortRange for Port in range(Start,End)]
+        PortsCandidates = [Port for Port in PortsCandidates if Port not in PortForbidden]
+
+        for Port in PortsCandidates:
+            with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+                try:
+                    s.bind(('', Port))
+                    return str(Port)
+                except OSError:
+                    continue
+
+        Result = Utility.RunCommand(["netstat","-n"],ConfigError,CaptureOutpout=True,Text=True).stdout
+
+        return list(set(range(49152,65535)) - set([int(x) for x in list(set(re.findall(rb"\b\d+\.\d+.\d+.\d+:(\d+)\b",Result)))]))[0]
+
+    def GetSocket(Port:str) -> list:
+        SubAnswer   = Utility.RunCommand(["netstat","-ano","|","findstr",Port],DriverError,Shell=True,CaptureOutpout=True,Text=True)
+        Result      = []
+
+        if SubAnswer.returncode == 0:
+            SubResult = SubAnswer.stdout.split("\n")
+            
+            for Line in SubResult:
+                DecomposedLine = Line.split()
+                # DecomposedLine arch : [Protocol , LocalIP , RemoteIP , Status , PID]
+                if len(DecomposedLine) > 1 and DecomposedLine[2].endswith(f":{Port}"):
+                    # DecomposedLine[-1] = DecomposedLine[-1].replace("\r","").replace("\n","")
+                    # Get Executable Path with the PID in Powershell
+                    ExecutablePath = Utility.RunCommand(["powershell","-NoProfile","-Command",f"(Get-Process -Id {DecomposedLine[-1]}).Path"],DriverError,CaptureOutpout=True,Text=True).stdout.strip()
+                    
+                    Result.append({"Type":DecomposedLine[0],"LocalAdress":DecomposedLine[1],"DistantAdress":DecomposedLine[2],"Statu":(DecomposedLine[3] if DecomposedLine[0] == "TCP" else ""),"PID":DecomposedLine[-1],"Path":ExecutablePath})
+
+        return Result
+
+    def IsValidApplication(ApplicationPath:str,ApplicationName:str) -> tuple[bool,str]:
+        Result = Utility.RunCommand([ApplicationPath,"--version"],ConfigError,CaptureOutpout=True,Text=True).stdout
+        TempLine = Result.splitlines()[0]
+        return ApplicationName.lower() in TempLine.lower(),TempLine.lower()
+
+    def OpenFile(Path:str,ErrorClass:object,OutPout:str="ReadLines",Encoding:str="utf-8") -> list[str] | dict:
+        try:
+            with open(Path,"r",encoding=Encoding) as f:
+                match OutPout:
+                    case "ReadLines":
+                        Content = f.readlines()
+                    case "Json":
+                        Content = json.load(f)
+        
+        except FileNotFoundError as E:
+            raise ErrorClass(f"File not found : '{Path}'",
+                             Details={"Path":Path}) from E
+        except PermissionError as E:
+            raise ErrorClass(f"Permission denied while reading '{Path}'",
+                             Details={"Path":Path}) from E
+        except json.JSONDecodeError as E:
+            raise ErrorClass(f"Invalid JSON in '{Path}' : {E.msg} (line {E.lineno}, column {E.colno})",
+                             Details={"Path":Path,"Line":E.lineno,"Column":E.colno}) from E
+        
+        except OSError as E:
+            raise ErrorClass(f"Cannot read '{Path}' : {E.strerror or E}",
+                             Details={"Path":Path,"Errno":E.errno}) from E
+        except ValueError as E:
+            raise ErrorClass(f"Invalid content in '{Path}' : {E}",
+                             Details={"Path":Path}) from E
+        
+        return Content
+
+    def ReadIniFile(FilePath:str) -> dict:
+        result = {}
+        File = Utility.OpenFile(FilePath,ConfigError)
+
+        ActualSection = None
+        for Line in File:
+            Line = Utility.SupFLSpace(Line).replace("\n","")
+            if len(Line) > 0:
+                if Line[0] == "[" and Line[-1] == "]":
+                    ActualSection = Line[1:-1]
+                    result[ActualSection] = {}
+                elif Line[0] != ";":
+                    Line = Line.split("=")
+                    result[ActualSection][Line[0]] = Line[1]
+        return result
+
     def RunCommand(Command:tuple,ErrorClass:object,
                    Shell:bool=False,CaptureOutpout:bool=False,Text:bool=False,Check:bool=False,TimeOut:int=5) -> subprocess.CompletedProcess:
         
@@ -40,34 +124,6 @@ class Utility:
             raise ErrorClass(f"System error while running '{CommandText}' : {E.strerror}",
                              Details={"Command":CommandText,"Errno":E.errno}) from E
 
-    def OpenFile(Path:str,ErrorClass:object,OutPout:str="ReadLines",Encoding:str="utf-8") -> list[str] | dict:
-        try:
-            with open(Path,"r",encoding=Encoding) as f:
-                match OutPout:
-                    case "ReadLines":
-                        Content = f.readlines()
-                    case "Json":
-                        Content = json.load(f)
-        
-        except FileNotFoundError as E:
-            raise ErrorClass(f"File not found : '{Path}'",
-                             Details={"Path":Path}) from E
-        except PermissionError as E:
-            raise ErrorClass(f"Permission denied while reading '{Path}'",
-                             Details={"Path":Path}) from E
-        except json.JSONDecodeError as E:
-            raise ErrorClass(f"Invalid JSON in '{Path}' : {E.msg} (line {E.lineno}, column {E.colno})",
-                             Details={"Path":Path,"Line":E.lineno,"Column":E.colno}) from E
-        
-        except OSError as E:
-            raise ErrorClass(f"Cannot read '{Path}' : {E.strerror or E}",
-                             Details={"Path":Path,"Errno":E.errno}) from E
-        except ValueError as E:
-            raise ErrorClass(f"Invalid content in '{Path}' : {E}",
-                             Details={"Path":Path}) from E
-        
-        return Content
-
     def SupFLSpace(Text:str) -> str:
         if len(Text) > 1:
             Index = 0
@@ -80,48 +136,8 @@ class Utility:
             return Text[Start:Index+1]
         else:
             return Text
-        
-    def IsValidApplication(ApplicationPath:str,ApplicationName:str) -> tuple[bool,str]:
-        Result = Utility.RunCommand([ApplicationPath,"--version"],ConfigError,CaptureOutpout=True,Text=True).stdout
-        TempLine = Result.splitlines()[0]
-        return ApplicationName.lower() in TempLine.lower(),TempLine.lower()
     
-    def GetSocket(Port:str) -> str:
-        SubAnswer   = Utility.RunCommand(["netstat","-ano","|","findstr",Port],DriverError,Shell=True,CaptureOutpout=True,Text=True)
-        Result      = []
-
-        if SubAnswer.returncode == 0:
-            SubResult = SubAnswer.stdout.split("\n")
-            
-            for Line in SubResult:
-                DecomposedLine = Line.split()
-                # DecomposedLine arch : [Protocol , LocalIP , RemoteIP , Status , PID]
-                if len(DecomposedLine) > 1 and DecomposedLine[2].endswith(f":{Port}"):
-                    # DecomposedLine[-1] = DecomposedLine[-1].replace("\r","").replace("\n","")
-                    # Get Executable Path with the PID in Powershell
-                    ExecutablePath = Utility.RunCommand(["powershell","-NoProfile","-Command",f"(Get-Process -Id {DecomposedLine[-1]}).Path"],DriverError,CaptureOutpout=True,Text=True).stdout.strip()
-                    
-                    Result.append({"Type":DecomposedLine[0],"LocalAdress":DecomposedLine[1],"DistantAdress":DecomposedLine[2],"Statu":(DecomposedLine[3] if DecomposedLine[0] == "TCP" else ""),"PID":DecomposedLine[-1],"Path":ExecutablePath})
-
-        return Result
-
-    def ReadIniFile(FilePath:str) -> dict:
-        result = {}
-        File = Utility.OpenFile(FilePath,ConfigError)
-
-        ActualSection = None
-        for Line in File:
-            Line = Utility.SupFLSpace(Line).replace("\n","")
-            if len(Line) > 0:
-                if Line[0] == "[" and Line[-1] == "]":
-                    ActualSection = Line[1:-1]
-                    result[ActualSection] = {}
-                elif Line[0] != ";":
-                    Line = Line.split("=")
-                    result[ActualSection][Line[0]] = Line[1]
-        return result
-
-    def WaitOpenDriver(Port:str,TimeOut:int) -> int:
+    def WaitOpenDriver(Port:str,TimeOut:int | float) -> float:
         TimeStart = time.time()
         while time.time() - TimeStart < TimeOut:
             try:
@@ -131,23 +147,6 @@ class Utility:
                 time.sleep(0.1)
         raise DriverError(f"Driver on Port {Port} Exceded timeout of {TimeOut}s",
                           Details={"TimeOut":TimeOut,"Port":Port})
-        
-    def GetFreeRegistredPort(PortRange:tuple,PortForbidden:tuple) -> int:
-        PortsCandidates = [Port for Start,End in PortRange for Port in range(Start,End)]
-        PortsCandidates = [Port for Port in PortsCandidates if Port not in PortForbidden]
-
-        for Port in PortsCandidates:
-            with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
-                try:
-                    s.bind(('', Port))
-                    return str(Port)
-                except OSError:
-                    continue
-
-        Result = Utility.RunCommand(["netstat","-n"],ConfigError,CaptureOutpout=True,Text=True).stdout
-
-        return list(set(range(49152,65535)) - set([int(x) for x in list(set(re.findall(rb"\b\d+\.\d+.\d+.\d+:(\d+)\b",Result)))]))[0]
-        
 
 class GlobalFunction:
     def VerifySocket(LogModule:object,Comm:object,Port:str,ShutDownOtherSession:bool,Driver:str,InstanceName:str) -> None:
@@ -276,7 +275,7 @@ class GlobalFunction:
             elif Browser == "Chrome":
                 ... # ChromiumUpdate
 
-        if UserData["ProfilName"] != "Temp" and len(UserData["FirefoxOptions"]["args"]) == 0:
+        if UserData["ProfilPath"] != "" and len(UserData["FirefoxOptions"]["args"]) == 0:
             LogModule.Say("No profil name set",Title="Profile")
             LogModule.Say(("Profil Path",ConsoleColor.BLUE),Title="Verifying")
             

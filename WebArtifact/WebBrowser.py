@@ -29,16 +29,22 @@ class FirefoxManager:
         self.Comm("Add",("UsedPort",self.UserData["Port"]))
 
         TimeTook = Utility.WaitOpenDriver(self.UserData["Port"],self.Data["OpenDriverTimeout"])
-        
         self.LogModule.Say((TimeTook,ConsoleColor.ORANGE)," s",Title="Took")
+        
+        DriverStatu = WebDriver.GetStatus(self.UserData["Port"])
+        self.LogModule.Say((str(DriverStatu),ConsoleColor.PURPLE),Title="Statu")
 
 
     def NewSession(self) -> None:
 
         self.LogModule.Say("Firefox session on port : ",(self.UserData["Port"],ConsoleColor.PINK),Title="Creating")
-        Resp = WebDriver.GetStatus(self.UserData["Port"])
+        DriverStatu = WebDriver.GetStatus(self.UserData["Port"])
 
-        
+        if not DriverStatu["value"]["ready"]:
+            raise DriverError(f"Driver on port {self.UserData['Port']} is running but isn't ready to create a new session : {DriverStatu['value'].get('message','no message')}",
+                              Details={"Port":self.UserData["Port"],"DriverAnswer":DriverStatu})
+        self.LogModule.Say((DriverStatu["value"]["ready"],ConsoleColor.PURPLE),Title="Ready")
+
         # try:
         #     Resp = WebDriver.GetStatus(self.UserData["Port"])
         #     DriverReady = Resp["value"]["ready"]

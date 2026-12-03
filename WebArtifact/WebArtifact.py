@@ -29,7 +29,7 @@ class S:
         self.GLog = LogManager(mode=self.Data["Log"]["Mode"],save=self.Data["Log"]["Save"])
 
 
-    def Firefox(self,GeckodriverPath:str="geckodriver.exe",FirefoxPath:str=r"C:\Program Files\Mozilla Firefox\firefox.exe",ProfilPath:str="",ProfilName:str="Temp",Port="auto",InstanceName:str="$") -> None:
+    def Firefox(self,GeckodriverPath:str="geckodriver.exe",FirefoxPath:str=r"C:\Program Files\Mozilla Firefox\firefox.exe",ProfilPath:str="",ProfilName:str="Temp",Port:str | int="auto",InstanceName:str="$") -> None:
         """
         Create New Firefox Instance and verify user settings.
         
@@ -63,19 +63,22 @@ class S:
         self.GLog.Say("Firefox instance : ",(InstanceName,ConsoleColor.PINK),Title="Creating")
         self.GLog.Changecategory("Firefox profil verif")
         self.Browsers[InstanceName] = {
-            "Module":FirefoxManager({
+            "Browser":"Firefox",
+            "Statu":0
+        }
+        
+        self.Browsers[InstanceName]["Module"] = FirefoxManager(
+            {
                 "DriverPath":GeckodriverPath,
                 "BrowserPath":FirefoxPath,
                 "ProfilPath":ProfilPath,
                 "ProfilName":ProfilName,
                 "Port":Port,
                 "InstanceName":InstanceName
-                },
-                self.GLog,
-                self.Data["Instance"],
-                self.Comm),
-            "Browser":"Firefox",
-            "Statu":0}
+            },
+            self.GLog,
+            self.Data["Instance"],
+            self.Comm)
         
         self.Browsers[InstanceName]["Statu"] = 1
 
@@ -89,7 +92,7 @@ class S:
             self.InternalData[data[0]].append(data[1])
 
 
-    def OpenDriver(self,InstanceName="$") -> None:
+    def OpenDriver(self,InstanceName:str="$") -> None:
         
         InstanceName = self._VerifInstanceName(InstanceName,1)
         self.Browsers[InstanceName]["Statu"] = 2
@@ -105,7 +108,7 @@ class S:
         self.Browsers[InstanceName]["Statu"] = 3
             
 
-    def NewSession(self,InstanceName="$") -> None:
+    def NewSession(self,InstanceName:str="$") -> None:
 
         InstanceName = self._VerifInstanceName(InstanceName,3)
 
@@ -126,10 +129,6 @@ class S:
 
     def Luanch(self,InstanceName="$"):
         None
-
-
-
-
 
 
     def _VerifInstanceName(self,InstanceName,MinimumStatu) -> str:

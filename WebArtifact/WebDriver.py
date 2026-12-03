@@ -15,12 +15,12 @@ class WebDriver:
                 }
             })
         except:
-            raise FLexError()
+            None
 
         try:
             Data = Resp.json()
         except:
-            raise FlexError()
+            None
 
         return Data
 
@@ -28,6 +28,11 @@ class WebDriver:
     def GetStatus(Port):
         Resp = requests.get(f"http://127.0.0.1:{Port}/status")
         Data = Resp.json()
+        
+        if not ("value" in Data and "ready" in Data["value"]):
+            raise DriverError(f"Unexpected /status answer from the driver on port {self.UserData['Port']} : 'value.ready' is missing",
+                              Details={"Port":self.UserData["Port"],"DriverAnswer":Data})
+        
         return Data
         
 
